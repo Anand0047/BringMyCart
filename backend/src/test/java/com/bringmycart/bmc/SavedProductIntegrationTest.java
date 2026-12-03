@@ -10,6 +10,7 @@ import com.bringmycart.bmc.identity.domain.UserAccount;
 import com.bringmycart.bmc.identity.infrastructure.UserAccountRepository;
 import com.bringmycart.bmc.identity.security.JwtService;
 import com.bringmycart.bmc.savedproducts.application.ProductEnrichmentDispatcher;
+import com.bringmycart.bmc.savedproducts.application.ProductMetadataProvider;
 import com.bringmycart.bmc.savedproducts.infrastructure.SavedProductRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,7 @@ class SavedProductIntegrationTest {
     @Autowired JwtService jwtService;
     @Autowired JdbcTemplate jdbcTemplate;
     @MockBean ProductEnrichmentDispatcher enrichmentDispatcher;
+    @MockBean ProductMetadataProvider metadataProvider;
 
     @Test
     void savesExactAsinAndReturnsCanonicalUrlWithoutWaitingForMetadata() throws Exception {
@@ -244,6 +246,62 @@ class SavedProductIntegrationTest {
                 .content("{\"url\":\"https://www.tataneu.com/commerce/product-details?skuId=199318&skuName=another-label\"}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("invalid_product_url"));
+    }
+
+    @Test
+    void listingSupportsCombinedCaseInsensitiveFiltersAndStableSort() throws Exception {
+        UserAccount user = createUser();
+        mockMvc.perform(post("/api/v1/saved-products").with(csrf()).header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"https://www.flipkart.com/phone/p/itm1234567890?pid=MOBABCDE1234\","
+                    + "\"metadata\":{\"title\":\"Pixel Phone\",\"brand\":\"Google\",\"price\":799,"
+                    + "\"currency\":\"INR\",\"availability\":\"IN_STOCK\"}}"))
+            .andExpect(status().isCreated());
+        jdbcTemplate.update("update saved_products set product_category='ELECTRONICS' where user_id=?", user.getId());
+
+        mockMvc.perform(get("/api/v1/saved-products")
+                .param("search", "  PIXEL  ").param("retailer", "FLIPKART")
+                .param("category", "ELECTRONICS").param("minPrice", "700")
+                .param("maxPrice", "900").param("availability", "IN_STOCK").param("sort", "OLDEST")
+                .header("Authorization", bearer(user)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].title").value("Pixel Phone"))
+            .andExpect(jsonPath("$.content[0].productCategory").value("ELECTRONICS"));
+
+        mockMvc.perform(get("/api/v1/saved-products").param("minPrice", "900")
+                .param("maxPrice", "10").header("Authorization", bearer(user)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("invalid_saved_product_filter"));
+
+        mockMvc.perform(get("/api/v1/saved-products").param("sort", "title,sideways")
+                .header("Authorization", bearer(user)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("invalid_saved_product_filter"));
+    }
+
+    @Test
+    void comparisonChecksOwnershipBeforeProviderOrSharedCacheAccess() throws Exception {
+        UserAccount owner = createUser();
+        UserAccount anotherUser = createUser();
+        mockMvc.perform(post("/api/v1/saved-products").with(csrf()).header("Authorization", bearer(owner))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"url\":\"https://www.amazon.in/dp/B0D2MW6L54\"}"))
+            .andExpect(status().isCreated());
+        UUID id = savedProducts.findAllByUser_Id(owner.getId(), org.springframework.data.domain.Pageable.unpaged())
+            .getContent().getFirst().getId();
+
+        mockMvc.perform(get("/api/v1/saved-products/{id}/price-comparison", id)
+                .header("Authorization", bearer(anotherUser)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("saved_product_not_found"));
+        org.mockito.Mockito.verifyNoInteractions(metadataProvider);
+
+        mockMvc.perform(get("/api/v1/saved-products/{id}/price-comparison", id)
+                .header("Authorization", bearer(owner)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.results[?(@.retailer == 'AMAZON')].status").value(org.hamcrest.Matchers.contains("NOT_CONFIGURED")))
+            .andExpect(jsonPath("$.results[?(@.retailer == 'FLIPKART')].status").value(org.hamcrest.Matchers.contains("NOT_CONFIGURED")));
+        org.mockito.Mockito.verifyNoInteractions(metadataProvider);
     }
 
     @Test

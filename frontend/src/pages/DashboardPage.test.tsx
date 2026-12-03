@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { DashboardPage } from './DashboardPage';
 
-const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), refresh: vi.fn(), remove: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), refresh: vi.fn(), remove: vi.fn(), compare: vi.fn() }));
 vi.mock('../api/savedProductsApi', () => ({ savedProductsApi: api }));
 vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ session: { email: 'customer@example.com' }, logout: vi.fn() }) }));
 
@@ -20,6 +20,11 @@ beforeEach(() => {
   api.save.mockResolvedValue(product);
   api.refresh.mockResolvedValue({});
   api.remove.mockResolvedValue({});
+  api.compare.mockResolvedValue({ savedProductId: product.id, productName: product.title, category: 'OTHER', variantLabel: null,
+    currency: 'INR', lowestPriceRetailer: null, lowestPrice: null, results: [
+      { retailer: 'AMAZON', productName: null, imageUrl: null, currentPrice: null, currency: null, availability: 'UNKNOWN', productUrl: null, variantLabel: null, status: 'NOT_CONFIGURED', priceFetchedAt: null },
+      { retailer: 'FLIPKART', productName: null, imageUrl: null, currentPrice: null, currency: null, availability: 'UNKNOWN', productUrl: null, variantLabel: null, status: 'NOT_CONFIGURED', priceFetchedAt: null }
+    ] });
   vi.stubGlobal('confirm', vi.fn(() => true));
 });
 
@@ -77,4 +82,21 @@ test('retains the pasted URL after a save request fails so it can be corrected o
   await userEvent.click(screen.getByRole('button', { name: /save product/i }));
   expect(await screen.findByRole('alert')).toBeInTheDocument();
   expect(input).toHaveValue('https://www.croma.com/tv/p/319323');
+});
+
+test('combines search and sort filters through the server-side list API', async () => {
+  render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  await screen.findByText('Example headphones');
+  await userEvent.type(screen.getByLabelText(/search name/i), 'Pixel');
+  await userEvent.selectOptions(screen.getByLabelText(/order/i), 'OLDEST');
+  await waitFor(() => expect(api.list).toHaveBeenLastCalledWith(0, expect.objectContaining({ search: 'Pixel', sort: 'OLDEST' })));
+});
+
+test('opens the comparison view and explains unconfigured retailer integrations', async () => {
+  render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  await screen.findByText('Example headphones');
+  await userEvent.click(screen.getByRole('button', { name: /compare live prices/i }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  expect(screen.getAllByText('Integration not configured')).toHaveLength(2);
+  expect(api.compare).toHaveBeenCalledWith(product.id);
 });

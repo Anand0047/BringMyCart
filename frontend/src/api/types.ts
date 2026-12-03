@@ -1,4 +1,5 @@
 export type EnrichmentStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+export type ProductCategory = 'ELECTRONICS' | 'FASHION' | 'FOOTWEAR' | 'ACCESSORIES' | 'BEAUTY_PERSONAL_CARE' | 'LIFESTYLE_HOME_LIVING' | 'OTHER';
 
 export interface AuthResponse {
   accessToken: string;
@@ -28,6 +29,9 @@ export interface SavedProduct {
   categories?: unknown;
   specifications?: unknown;
   manufacturer?: string | null;
+  productCategory?: ProductCategory;
+  modelNumber?: string | null;
+  gtin?: string | null;
   metadataSource?: 'URL_ONLY' | 'EXTENSION' | 'SCRAPEDO' | 'AXESSO';
   initialPrice: number | null;
   finalPrice: number | null;
@@ -42,6 +46,31 @@ export interface SavedProduct {
   providerFetchedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RetailerPriceResult {
+  retailer: string;
+  productName: string | null;
+  imageUrl: string | null;
+  currentPrice: number | null;
+  currency: string | null;
+  availability: string;
+  productUrl: string | null;
+  variantLabel: string | null;
+  status: 'AVAILABLE' | 'OUT_OF_STOCK' | 'PRODUCT_NOT_FOUND' | 'UNABLE_TO_VERIFY_EXACT_MATCH'
+    | 'CREDIT_BUDGET_EXHAUSTED' | 'TEMPORARILY_UNAVAILABLE' | 'NOT_CONFIGURED';
+  priceFetchedAt: string | null;
+}
+
+export interface PriceComparison {
+  savedProductId: string;
+  productName: string | null;
+  category: string;
+  variantLabel: string | null;
+  currency: string;
+  lowestPriceRetailer: string | null;
+  lowestPrice: number | null;
+  results: RetailerPriceResult[];
 }
 
 export interface PageResponse<T> {

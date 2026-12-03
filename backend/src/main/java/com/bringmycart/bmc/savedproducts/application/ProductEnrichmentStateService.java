@@ -8,6 +8,7 @@ import com.bringmycart.bmc.savedproducts.domain.EnrichmentFailureCategory;
 import com.bringmycart.bmc.savedproducts.domain.EnrichmentStatus;
 import com.bringmycart.bmc.savedproducts.domain.ProductMetadata;
 import com.bringmycart.bmc.savedproducts.domain.SavedProduct;
+import com.bringmycart.bmc.productintelligence.category.ProductCategoryNormalizer;
 import com.bringmycart.bmc.savedproducts.infrastructure.SavedProductRepository;
 import com.bringmycart.bmc.retailer.Retailer;
 import org.springframework.stereotype.Service;
@@ -17,11 +18,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductEnrichmentStateService {
     private final SavedProductRepository savedProductRepository;
     private final ProductEnrichmentProperties properties;
+    private final ProductCategoryNormalizer categoryNormalizer;
 
     public ProductEnrichmentStateService(SavedProductRepository savedProductRepository,
                                          ProductEnrichmentProperties properties) {
+        this(savedProductRepository, properties, new ProductCategoryNormalizer());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProductEnrichmentStateService(SavedProductRepository savedProductRepository,
+                                         ProductEnrichmentProperties properties,
+                                         ProductCategoryNormalizer categoryNormalizer) {
         this.savedProductRepository = savedProductRepository;
         this.properties = properties;
+        this.categoryNormalizer = categoryNormalizer;
     }
 
     @Transactional
@@ -44,6 +54,9 @@ public class ProductEnrichmentStateService {
             return false;
         }
         product.get().completeEnrichment(metadata, Instant.now());
+        var category = categoryNormalizer.resolve(product.get().getProductCategory(), metadata.categories(), metadata.title());
+        if (category != com.bringmycart.bmc.savedproducts.domain.ProductCategory.OTHER
+            || product.get().getProductCategory() == null) product.get().setProductCategory(category);
         return true;
     }
 

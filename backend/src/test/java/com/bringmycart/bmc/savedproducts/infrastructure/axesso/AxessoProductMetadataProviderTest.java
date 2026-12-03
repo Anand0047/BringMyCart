@@ -54,7 +54,7 @@ class AxessoProductMetadataProviderTest {
               "productDescription":"Not persisted by the current model",
               "warehouseAvailability":"In Stock", "productRating":"4.2 out of 5 stars",
               "countReview":"52", "features":["feature"], "categories":["Electronics"],
-              "productDetails":[{"name":"Model","value":"Example"}],
+              "productDetails":[{"name":"Model","value":"Example"},{"name":"EAN","value":"8901234567890"}],
               "manufacturer":"Nothing", "currency":null, "timestamp":"2026-11-15T10:00:00Z",
               "dealPrice":0, "salePrice":0, "customers_say":"Not persisted"
             }
@@ -75,6 +75,11 @@ class AxessoProductMetadataProviderTest {
         assertThat(metadata.reviewsCount()).isEqualTo(52L);
         assertThat(metadata.availability()).isEqualTo("In Stock");
         assertThat(metadata.providerFetchedAt()).isNotNull();
+        assertThat(metadata.categories()).containsExactly("Electronics");
+        assertThat(metadata.features()).containsExactly("feature");
+        assertThat(metadata.modelNumber()).isEqualTo("Example");
+        assertThat(metadata.gtin()).isEqualTo("8901234567890");
+        assertThat(metadata.specifications().get(0).get("name").asText()).isEqualTo("Model");
         server.verify();
     }
 

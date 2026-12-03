@@ -9,6 +9,9 @@ logging:
     org.testcontainers: WARN
 
 bmc:
+  product-intelligence:
+    api-sh:
+      api-key: ""
   auth:
     issuer: test-bringmycart
     audience: test-bringmycart-api
