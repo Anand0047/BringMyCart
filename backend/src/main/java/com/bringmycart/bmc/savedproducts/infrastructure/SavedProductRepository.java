@@ -9,6 +9,7 @@ import com.bringmycart.bmc.retailer.Retailer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-public interface SavedProductRepository extends JpaRepository<SavedProduct, UUID> {
+public interface SavedProductRepository extends JpaRepository<SavedProduct, UUID>, JpaSpecificationExecutor<SavedProduct> {
     boolean existsByUser_IdAndAsin(UUID userId, String asin);
 
     boolean existsByUser_IdAndRetailerAndRetailerProductId(UUID userId, Retailer retailer, String retailerProductId);

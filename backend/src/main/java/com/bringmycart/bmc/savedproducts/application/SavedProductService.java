@@ -98,6 +98,28 @@ public class SavedProductService {
         return savedProductRepository.findAllByUser_Id(authenticatedUserId, pageable);
     }
 
+    @Transactional(readOnly = true)
+    public Page<SavedProduct> search(UUID authenticatedUserId, Pageable pageable, SavedProductSearch filters) {
+        currentUser(authenticatedUserId);
+        org.springframework.data.jpa.domain.Specification<SavedProduct> spec =
+            (root, query, cb) -> cb.equal(root.get("user").get("id"), authenticatedUserId);
+        if (filters.query() != null) {
+            String term = "%" + filters.query().toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\")
+                .replace("%", "\\%").replace("_", "\\_") + "%";
+            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("title")), term, '\\'));
+        }
+        if (filters.retailer() != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("retailer"), filters.retailer()));
+        if (filters.category() != null) spec = spec.and((root, query, cb) -> cb.equal(root.get("productCategory"), filters.category()));
+        if (filters.minPrice() != null) spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("finalPrice"), filters.minPrice()));
+        if (filters.maxPrice() != null) spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("finalPrice"), filters.maxPrice()));
+        if (filters.availability() != null) spec = spec.and((root, query, cb) -> {
+            var normalizedAvailability = cb.function("replace", String.class, root.<String>get("availability"),
+                cb.literal(" "), cb.literal("_"));
+            return cb.equal(cb.upper(normalizedAvailability), filters.availability());
+        });
+        return savedProductRepository.findAll(spec, pageable);
+    }
+
     @Transactional
     public void delete(UUID authenticatedUserId, UUID savedProductId) {
         SavedProduct product = savedProductRepository.findByIdAndUser_Id(savedProductId, authenticatedUserId)

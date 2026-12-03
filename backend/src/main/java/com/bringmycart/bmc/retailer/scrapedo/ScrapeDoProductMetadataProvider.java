@@ -68,7 +68,8 @@ public class ScrapeDoProductMetadataProvider {
             return new ProductMetadata(null, null, parsed.title(), parsed.brand(), parsed.imageUrl(), parsed.initialPrice(),
                 parsed.finalPrice(), parsed.currency(), parsed.discountPercentage(),
                 parsed.rating(), parsed.reviewsCount(), parsed.availability(), Instant.now(), parsed.description(),
-                parsed.imageUrls(), parsed.features(), parsed.categories(), parsed.specifications(), parsed.manufacturer(), "SCRAPEDO");
+                parsed.imageUrls(), parsed.features(), parsed.categories(), parsed.specifications(), parsed.manufacturer(), "SCRAPEDO",
+                parsed.modelNumber(), parsed.gtin());
         } catch (ProductMetadataProviderException exception) {
             if (exception instanceof HttpStatusProviderException httpFailure) {
                 log.warn("Scrape.do provider failure retailer={} httpStatus={} failureCategory={} exceptionType=HTTP_RESPONSE",

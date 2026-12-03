@@ -25,6 +25,14 @@ test('renders persisted metadata and exposes manual actions', async () => {
   expect(onRefresh).toHaveBeenCalledWith(product);
 });
 
+test('exposes the live comparison action without changing the original retailer link', async () => {
+  const onCompare = vi.fn();
+  render(<ProductCard product={product} onRefresh={vi.fn()} onDelete={vi.fn()} onCompare={onCompare} />);
+  await userEvent.click(screen.getByRole('button', { name: /compare live prices/i }));
+  expect(onCompare).toHaveBeenCalledWith(product);
+  expect(screen.getByRole('link', { name: /buy on amazon india/i })).toHaveAttribute('href', product.originalUrl);
+});
+
 test('keeps unavailable metadata honest while product enrichment is pending', () => {
   const pendingProduct: SavedProduct = {
     ...product,

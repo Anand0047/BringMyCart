@@ -1,4 +1,4 @@
-import { ExternalLink, RefreshCw, Trash2, Star, ImageOff } from 'lucide-react';
+import { ExternalLink, RefreshCw, Trash2, Star, ImageOff, Scale } from 'lucide-react';
 import type { SavedProduct } from '../api/types';
 import { StatusBadge } from './StatusBadge';
 
@@ -7,6 +7,8 @@ interface ProductCardProps {
   onRefresh(product: SavedProduct): void;
   onDelete(product: SavedProduct): void;
   busy?: boolean;
+  onCompare?(product: SavedProduct): void;
+  comparing?: boolean;
 }
 
 function price(value: number | null, currency: string | null) {
@@ -18,7 +20,7 @@ function timestamp(value: string | null) {
   return value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : null;
 }
 
-export function ProductCard({ product, onRefresh, onDelete, busy }: ProductCardProps) {
+export function ProductCard({ product, onRefresh, onDelete, onCompare, comparing, busy }: ProductCardProps) {
   const retailerLabel = retailerName(product.retailer);
   const identity = product.asin ?? product.retailerProductId ?? 'product';
   const pending = product.enrichmentStatus === 'PENDING' || product.enrichmentStatus === 'PROCESSING';
@@ -36,6 +38,7 @@ export function ProductCard({ product, onRefresh, onDelete, busy }: ProductCardP
       </div>
       <div className="flex min-w-0 flex-1 flex-col p-4">
         <p className="truncate text-xs font-semibold uppercase tracking-wide text-sky-700">{retailerLabel}{product.brand ? ` · ${product.brand}` : ''}</p>
+        {product.productCategory && <span className="mt-1 w-fit rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{product.productCategory.replaceAll('_', ' ')}</span>}
         <h2 className="mt-1 min-h-12 break-words text-base font-bold leading-6 text-slate-900 line-clamp-2">{product.title ?? `Product information unavailable (${identity})`}</h2>
         {product.variantLabel && <p className="mt-1 text-sm text-slate-600">Selected variant: {product.variantLabel}</p>}
         <div className="mt-3 flex min-h-14 flex-wrap content-start items-baseline gap-x-2 gap-y-1">
@@ -55,6 +58,7 @@ export function ProductCard({ product, onRefresh, onDelete, busy }: ProductCardP
           <button onClick={() => onRefresh(product)} disabled={busy || pending} aria-label={`${refreshLabel} ${product.title ?? identity}`} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300"><RefreshCw className={busy ? 'animate-spin' : ''} size={18} /></button>
           <button onClick={() => onDelete(product)} disabled={busy} aria-label={`Delete ${product.title ?? identity}`} className="rounded-lg border border-rose-100 p-2 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:text-rose-300"><Trash2 size={18} /></button>
         </div>
+        {onCompare && <button type="button" onClick={() => onCompare(product)} disabled={busy || comparing} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"><Scale size={16} />{comparing ? 'Comparing…' : 'Compare Live Prices'}</button>}
       </div>
     </article>
   );

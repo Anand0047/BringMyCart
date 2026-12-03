@@ -92,6 +92,16 @@ public class SavedProduct {
     @Column(length = 255)
     private String manufacturer;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "product_category", nullable = false, length = 32)
+    private ProductCategory productCategory = ProductCategory.OTHER;
+
+    @Column(name = "model_number", length = 120)
+    private String modelNumber;
+
+    @Column(length = 14)
+    private String gtin;
+
     @Column(name = "metadata_source", nullable = false, length = 24)
     private String metadataSource;
 
@@ -200,7 +210,7 @@ public class SavedProduct {
     public void completeEnrichment(ProductMetadata metadata, Instant completedAt) {
         if (metadata.parentAsin() != null) parentAsin = metadata.parentAsin();
         if (metadata.title() != null) title = metadata.title();
-        if (metadata.brand() != null) brand = metadata.brand();
+        if (metadata.brand() != null) brand = com.bringmycart.bmc.retailer.ProductIdentityFields.brand(metadata.brand());
         if (metadata.imageUrl() != null) imageUrl = metadata.imageUrl();
         if (metadata.initialPrice() != null) initialPrice = metadata.initialPrice();
         if (metadata.finalPrice() != null) finalPrice = metadata.finalPrice();
@@ -210,7 +220,7 @@ public class SavedProduct {
         if (metadata.discountPercentage() != null) discountPercentage = metadata.discountPercentage();
         if (metadata.rating() != null) rating = metadata.rating();
         if (metadata.reviewsCount() != null) reviewsCount = metadata.reviewsCount();
-        if (metadata.availability() != null) availability = metadata.availability();
+        if (metadata.availability() != null) availability = normalizeAvailability(metadata.availability());
         description = metadata.description() != null ? metadata.description() : description;
         imageUrls = metadata.imageUrls() != null && !metadata.imageUrls().isEmpty() ?
             toJsonArray(metadata.imageUrls()) : imageUrls;
@@ -220,6 +230,14 @@ public class SavedProduct {
             new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(metadata.categories()) : categories;
         specifications = metadata.specifications() != null ? metadata.specifications() : specifications;
         manufacturer = metadata.manufacturer() != null ? metadata.manufacturer() : manufacturer;
+        if (metadata.modelNumber() != null && !metadata.modelNumber().isBlank()) {
+            String normalizedModel = com.bringmycart.bmc.retailer.ProductIdentityFields.model(metadata.modelNumber());
+            if (normalizedModel != null) modelNumber = normalizedModel;
+        }
+        if (metadata.gtin() != null) {
+            String digits = metadata.gtin().replaceAll("[^0-9]", "");
+            if (digits.matches("[0-9]{8,14}")) gtin = digits;
+        }
         providerFetchedAt = metadata.providerFetchedAt();
         metadataFetchedAt = completedAt;
         if (metadata.source() != null) metadataSource = metadata.source();
@@ -283,6 +301,18 @@ public class SavedProduct {
     public JsonNode getCategories() { return categories; }
     public JsonNode getSpecifications() { return specifications; }
     public String getManufacturer() { return manufacturer; }
+    public ProductCategory getProductCategory() { return productCategory; }
+    public String getModelNumber() { return modelNumber; }
+    public String getGtin() { return gtin; }
+    public void setProductCategory(ProductCategory productCategory) {
+        this.productCategory = productCategory == null ? ProductCategory.OTHER : productCategory;
+    }
+    private String normalizeAvailability(String value) {
+        String normalized = value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", "");
+        if (normalized.contains("outofstock") || normalized.contains("unavailable")) return "OUT_OF_STOCK";
+        if (normalized.contains("instock") || normalized.equals("available")) return "IN_STOCK";
+        return "UNKNOWN";
+    }
     public String getMetadataSource() { return metadataSource; }
     public BigDecimal getInitialPrice() { return initialPrice; }
     public BigDecimal getFinalPrice() { return finalPrice; }

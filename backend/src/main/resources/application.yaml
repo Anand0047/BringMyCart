@@ -19,6 +19,28 @@ logging:
     com.bringmycart.bmc: INFO
 
 bmc:
+  product-intelligence:
+    api-sh:
+      api-key: ${APISH_API_KEY:}
+      max-concurrent-requests: ${APISH_MAX_CONCURRENT_REQUESTS:1}
+      permit-wait: ${APISH_PERMIT_WAIT:45s}
+      base-url: ${APISH_BASE_URL:https://api.api.sh}
+      connect-timeout: ${APISH_CONNECT_TIMEOUT:5s}
+      read-timeout: ${APISH_READ_TIMEOUT:20s}
+      retailer-timeout: ${APISH_RETAILER_TIMEOUT:85s}
+      overall-timeout: ${APISH_OVERALL_TIMEOUT:90s}
+      monthly-budget-credits: ${APISH_MONTHLY_BUDGET_CREDITS:900}
+      max-candidates-to-verify: ${APISH_MAX_CANDIDATES_TO_VERIFY:2}
+      search-paths:
+        amazon: /amazon/v1/search
+        flipkart: /flipkart/v1/search
+        myntra: /myntra/v1/search
+        croma: /croma/v1/search
+      product-paths:
+        amazon: /amazon/v1/product
+        flipkart: /flipkart/v1/product
+        myntra: /myntra/v1/product
+        croma: /croma/v1/product
   product-enrichment:
     core-pool-size: ${PRODUCT_ENRICHMENT_CORE_POOL_SIZE:1}
     max-pool-size: ${PRODUCT_ENRICHMENT_MAX_POOL_SIZE:2}

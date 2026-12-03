@@ -29,6 +29,18 @@ class RetailerHtmlMetadataExtractorTest {
     }
 
     @Test
+    void extractsOnlyStructuredManufacturerIdentifiersForExactMatching() {
+        String html = """
+            <script type="application/ld+json">{"@type":"Product","name":"Model phone","mpn":"M-100",
+            "gtin13":"8901234567890","offers":{"price":"100","priceCurrency":"INR"}}</script>
+            """;
+        var metadata = extractor.extract(Retailer.CROMA, "319323", html,
+            "https://www.croma.com/product/p/319323");
+        assertThat(metadata.modelNumber()).isEqualTo("M-100");
+        assertThat(metadata.gtin()).isEqualTo("8901234567890");
+    }
+
+    @Test
     void ignoresMalformedJsonLdAndFallsBackToOpenGraphWithoutInventingPrice() {
         String html = """
             <script type="application/ld+json">{"@type":"Product","review": }</script>

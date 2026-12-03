@@ -1,5 +1,6 @@
 package com.bringmycart.bmc.retailer.scrapedo;
 
+import com.bringmycart.bmc.retailer.ProductIdentityFields;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public class RetailerHtmlMetadataExtractor {
     public ProductMetadata extract(Retailer retailer, String productId, String html, String pageUrl) {
         Document doc = Jsoup.parse(html, pageUrl);
         JsonNode product = findProduct(doc, productId);
-        String returnedId = firstText(product, "sku", "skuId", "productID", "productId", "mpn");
+        String returnedId = productIdentity(product);
         if (returnedId != null && !matchesProductId(returnedId, productId)) {
             throw new IllegalArgumentException("Structured product identifier did not match the requested item");
         }
@@ -76,9 +77,11 @@ public class RetailerHtmlMetadataExtractor {
         if (currency == null) currency = meta(doc, "product:price:currency");
         if (currency == null && price != null) currency = "INR";
 
-        return new ProductMetadata(null, null, clean(title), clean(brand), image, original, price,
+        return new ProductMetadata(null, null, clean(title), ProductIdentityFields.brand(clean(brand)), image, original, price,
             normalizeCurrency(currency), discount(original, price), rating, reviews, availability, null,
-            clean(description), images, features, categories, specs, text(product, "manufacturer"), "SCRAPEDO");
+            clean(description), images, features, categories, specs, text(product, "manufacturer"), "SCRAPEDO",
+            ProductIdentityFields.model(boundedIdentifier(firstText(product, "mpn", "modelNumber", "model"), 120)),
+            validGtin(firstText(product, "gtin", "gtin13", "gtin12", "gtin8")));
     }
 
     private JsonNode findProduct(Document doc, String requestedId) {
@@ -104,11 +107,16 @@ public class RetailerHtmlMetadataExtractor {
             }
         }
         for (JsonNode candidate : products) {
-            String candidateId = firstText(candidate, "sku", "skuId", "productID", "productId", "mpn");
+            String candidateId = productIdentity(candidate);
             if (candidateId != null && matchesProductId(candidateId, requestedId)) return candidate;
         }
-        return products.size() == 1 && firstText(products.getFirst(), "sku", "skuId", "productID", "productId", "mpn") == null
+        return products.size() == 1 && productIdentity(products.getFirst()) == null
             ? products.getFirst() : mapper.createObjectNode();
+    }
+
+    private String productIdentity(JsonNode product) {
+        // MPN is manufacturer identity, not the retailer ID from the requested product URL.
+        return firstText(product, "sku", "skuId", "productID", "productId");
     }
 
     private void collectProductNodes(JsonNode node, List<JsonNode> products) {
@@ -238,6 +246,17 @@ public class RetailerHtmlMetadataExtractor {
         if (value == null) return null;
         String normalized = value.trim().toUpperCase(Locale.ROOT);
         return normalized.matches("[A-Z]{3}") ? normalized : null;
+    }
+
+    private String boundedIdentifier(String value, int max) {
+        String normalized = clean(value);
+        return normalized == null ? null : normalized.substring(0, Math.min(normalized.length(), max));
+    }
+
+    private String validGtin(String value) {
+        if (value == null) return null;
+        String digits = value.replaceAll("[^0-9]", "");
+        return digits.matches("[0-9]{8,14}") ? digits : null;
     }
     private JsonNode first(JsonNode node) { return node != null && node.isArray() ? node.isEmpty() ? null : node.get(0) : node; }
     private String firstText(JsonNode node, String... fields) { for (String field : fields) { String value = text(node, field); if (value != null) return value; } return null; }

@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Status | Draft — pending product and architecture approval |
-| Version | 0.5 |
-| Date | 2026-11-19 |
+| Version | 0.7 |
+| Date | 2026-11-24 |
 | Scope | MVP requirements only |
 | Owners | BringMyCart product and engineering |
 
@@ -17,10 +17,12 @@
 | 0.3 | 2026-11-19 | Authorized Phase 5A scope expansion to Flipkart and Myntra with Scrape.do metadata enrichment; preserved all FR identifiers and unrelated requirements |
 | 0.4 | 2026-11-19 | Authorized Phase 5B expansion to Meesho, Tata Neu, AJIO, Nykaa Fashion, Nykaa, and Croma; URL-derived known variants are retained |
 | 0.5 | 2026-11-19 | Retired Tata Neu from active support; preserved existing records as unsupported for backward compatibility |
+| 0.6 | 2026-11-24 | Authorized Phase 6 saved-product search/filtering and on-demand live price comparison; no price history or scheduled refresh |
+| 0.7 | 2026-11-24 | Authorized API.SH comparison integrations for Amazon India, Flipkart, Myntra, and Croma with a persistent application credit budget; Axesso/Scrape.do enrichment remains unchanged |
 
 ## 2. Introduction
 
-BringMyCart (BMC) lets users save products they independently find on retailer sites into one account. It is a centralized saved-product platform, not a retailer-cart synchronizer, price-comparison product, checkout service, or payment processor.
+BringMyCart (BMC) lets users save products they independently find on retailer sites into one account. Phase 6 adds an explicit, on-demand comparison view for selected exact matches; BMC is not a retailer-cart synchronizer, checkout service, or payment processor.
 
 ## 3. Product Overview, Objectives, and Problem Statement
 
@@ -28,7 +30,7 @@ Users currently retain product choices separately across retailer carts and wish
 
 ## 4. Scope and Boundaries
 
-The original MVP baseline supports Amazon India (`amazon.in`). Authorized Phase 5A added Flipkart and Myntra; Phase 5B added Meesho, AJIO, Nykaa Fashion, Nykaa, and Croma through the existing React.js customer website, Chrome Manifest V3 extension, and Java/Spring Boot modular-monolith backend. Tata Neu was retired from active support by the 0.5 scope decision. The current active set is eight retailers. Existing Tata Neu saved records are retained and presented as unsupported; new Tata Neu URLs are rejected. It excludes retailer-cart integration, retailer credential collection, payment/checkout, purchase proof from redirects, mobile clients, retailers outside this set, price comparison/history, AI recommendations, automatic retailer matching, and automated gift-card procurement. The Phase 5B code is subject to the verification status in the phase report; requirements do not imply live extraction quality has been established.
+The original MVP baseline supports Amazon India (`amazon.in`). Authorized Phase 5A added Flipkart and Myntra; Phase 5B added Meesho, AJIO, Nykaa Fashion, Nykaa, and Croma through the existing React.js customer website, Chrome Manifest V3 extension, and Java/Spring Boot modular-monolith backend. Tata Neu was retired from active support by the 0.5 scope decision. The active set is eight retailers. Existing Tata Neu saved records are retained and presented as unsupported; new Tata Neu URLs are rejected. Phase 6 adds authenticated saved-product search/filter/sort and an explicit, on-demand exact-match price comparison action. It excludes retailer-cart integration, retailer credential collection, payment/checkout, purchase proof from redirects, mobile clients, retailers outside this set, price history, scheduled or automatic refresh, AI recommendations, and automated gift-card procurement. Public API.SH search contracts are documented, but live comparison integrations remain unconfigured until secure credentials, credit limits, and exact-match evidence are provided; the Phase 6 report distinguishes implemented boundaries from live provider availability.
 
 ## 5. User Roles and Permissions
 
@@ -56,6 +58,7 @@ Administrators must not receive broad access by default; authorization is enforc
 | FR-009 | Gift-card redemption | Customer, System | Must | Confirmed |
 | FR-010 | Administration and audit | Administrator | Must | Confirmed |
 | FR-011 | Extension authentication return | Customer | Must | TBD |
+| FR-012 | Saved-product discovery and live comparison | Customer | Should | Approved; integration verification pending |
 
 ### FR-001 — Account Access
 
@@ -100,6 +103,10 @@ Administrators must not receive broad access by default; authorization is enforc
 ### FR-011 — Extension Authentication Return
 
 **Description / expected behavior:** An unauthenticated Save Item attempt shows a sign-in message and directs the user to BMC login. Following secure sign-in, the customer should return to the intended save action where feasible. **Acceptance criteria:** the return flow resists token leakage, spoofing, and unauthorized saves; backend validates the resulting session; failure/expiry prompts safe reauthentication. **Dependencies:** chosen auth/session and extension callback design. **Status:** TBD.
+
+### FR-012 — Saved-Product Discovery and Live Comparison
+
+**Description / expected behavior:** Authenticated customers may search their saved products by product name; filter by supported retailer, normalized category, price range, and availability; sort only by recently saved (default) or oldest saved; and request an on-demand price comparison for a saved product. Comparison retailers are selected by normalized category: Amazon India and Flipkart are always selected, Croma is added for electronics/electrical appliances, and Myntra is added for fashion, footwear, accessories, beauty/personal care, and lifestyle/home living. Other/unknown categories select only Amazon India and Flipkart. **Acceptance criteria:** all reads enforce customer ownership; paging is stable and bounded; comparison calls run independently with bounded timeouts; only exact product and selected-variant matches with compatible currency and valid prices can be marked available or win lowest-price selection; unavailable providers are reported as `NOT_CONFIGURED`; no similar product, alternative variant, conditional offer, or fabricated price is displayed. Comparison results may be reused for 15 minutes in a bounded shared server cache keyed by normalized product/variant and pricing context. This is not price history or scheduled monitoring. **Dependencies:** provider credentials, account-level credit caps, exact-match response fields, and data-access terms. **Status:** Approved; live discovery remains configuration and exact-match dependent.
 
 ## 7. Non-Functional Requirements
 
@@ -154,7 +161,7 @@ Real affiliate-funded reward issuance remains blocked. It cannot be enabled unti
 
 ## 13. Future Enhancements
 
-Potential future work includes Nykaa and other retailer adapters beyond the three currently authorized, Android, shared backend client expansion, automated inventory procurement/fulfillment, and additional permitted reward programs. Price comparison/history, AI recommendations, and automatic cross-retailer matching are not current scope.
+Potential future work includes Nykaa and other retailer adapters beyond the eight currently supported, Android, shared backend client expansion, automated inventory procurement/fulfillment, and additional permitted reward programs. Price history, AI recommendations, and automatic cross-retailer matching are not current scope.
 
 ## 14. Assumptions
 
@@ -180,3 +187,7 @@ Amazon may prohibit or limit commission sharing, incentives, affiliate-link hand
 ## 18. External Verification Blockers
 
 **BLOCKED / PENDING VERIFICATION:** FR-007 reward issuance and any incentive tied to Amazon affiliate purchases require documented approval that the program permits the intended benefit and a reliable, authorized way to attribute and confirm each eligible customer transaction. No customer-level reporting, webhook, direct purchase API, or commission guarantee may be assumed. FR-006 affiliate redirection remains TBD until approved link generation, disclosures, and permitted product-data/branding use are verified. The centralized-cart MVP may proceed independently; compliant alternatives require product-owner approval.
+
+## 19. Phase 6B Live Comparison Clarification
+
+Phase 6B authorizes API.SH as a backend-only provider for on-demand cross-retailer comparison across Amazon India, Flipkart, Myntra, and Croma. Amazon comparison requests must target the India marketplace. Provider search results are candidates only; a product detail lookup and deterministic exact identity/known variant checks are required before a price is returned. Unsupported, ambiguous, unavailable, unconfigured, budget-exhausted, and transient-failure outcomes must remain distinct. API.SH does not replace Axesso's saved-product metadata enrichment or Scrape.do metadata retrieval. The application uses a configurable, persistent monthly request budget; that budget is independent of the provider's account balance and is not a substitute for a provider-side cap. No automatic comparison, scheduled refresh, price history, or price-drop alert is authorized.
